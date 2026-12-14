@@ -1,10 +1,30 @@
 # GoLab
 
-**GoLab** is a browser-based Go playground — write Go code, feed it stdin, and run it instantly, with real compile/runtime feedback.
+**GoLab** is a Go-first coding practice platform in progress. Today, it is a
+browser-based Go playground: write a Go program, provide stdin, and run it with
+real compile/runtime feedback.
 
 It's built as a tool for [GolangForAll](https://golangforall.in) — a community for people who learn, build, teach, and contribute with Go — by [Dhawal Shukla](https://github.com/DhawalShankar) ([LinkedIn](https://www.linkedin.com/in/dhawalshukl/)).
 
 > Live at: **https://golab.golangforall.in**
+
+---
+
+## Product direction
+
+GoLab is evolving from a snippet playground toward a structured practice
+platform for people who want to learn and solve problems in Go, rather than
+defaulting to C++ interview practice.
+
+The long-term direction may include curated challenges, test-case-based
+judging, learning paths, hints and editorials, progress tracking, and timed
+contests. Go is the first-class language. Java and JavaScript may be considered
+later, after the Go experience and secure execution model are mature. C++ is
+not part of the current direction.
+
+This is a product direction, not a feature list: these capabilities are not
+implemented yet. The current product remains a single-file Go playground. See
+the [roadmap](ROADMAP.md) for the staged plan and current limitations.
 
 ---
 
@@ -24,7 +44,13 @@ It's built as a tool for [GolangForAll](https://golangforall.in) — a community
 
 ```text
 golab/
-
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+├── LICENSE
+├── PRD.md
+├── README.md
+├── ROADMAP.md
+├── SECURITY.md
 ├── backend/
 │   ├── go.mod
 │   ├── main.go                  # HTTP runner service: /health, /run
@@ -337,7 +363,7 @@ The backend reuses this volume as the Go build cache.
 
 ```bash
 cd frontend
-npm install
+npm ci
 ```
 
 `.env.local`:
@@ -507,8 +533,18 @@ systemd providing the execution and service-management boundary.
 
 ---
 
+## Contributing
+
+Contributions to the code, documentation, and learning experience are welcome.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md), follow the
+[Code of Conduct](CODE_OF_CONDUCT.md), and report security concerns using
+[SECURITY.md](SECURITY.md).
+
+---
+
 ## License and usage
 
-This repository does not currently declare an open-source license. Unless
-explicitly authorized by the owner, treat the source code, deployment
-configuration, and sandbox implementation as proprietary.
+This repository is licensed under the [MIT License](LICENSE). Third-party
+dependencies, trademarks, and any assets or content not owned by the project
+remain subject to their respective terms. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for contribution and licensing expectations.

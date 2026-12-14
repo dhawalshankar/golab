@@ -4,7 +4,7 @@
 
 **Status:** Draft
 
-**Last updated:** September 19, 2026
+**Last updated:** December 14, 2026
 
 ---
 
@@ -17,6 +17,12 @@ It's built as a tool for **GolangForAll**, a community for people who learn, bui
 The frontend is a Next.js application with a Monaco editor. The backend is a Go HTTP service that compiles and executes submitted code inside Docker-isolated environments on an AWS EC2 runner.
 
 GoLab uses separate Docker images for compilation and runtime execution. Each submission receives a fresh temporary workspace, while a persistent Go build-cache volume is reused to reduce compilation time for subsequent runs.
+
+The current release is a single-file Go playground. The long-term product
+direction is a Go-first coding-practice platform with curated challenges,
+judging, learning paths, and contests. Java and JavaScript may be considered
+after the Go experience and secure execution model are established. These are
+future goals, not current product capabilities; see [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -47,10 +53,11 @@ GolangForAll wants a playground that:
 
 ---
 
-## 4. Non-goals (for now)
+## 4. Non-goals for the current playground
 
 - Multi-file / multi-package Go projects.
 - User accounts, saved snippet history, or authentication.
+- Challenge libraries, judged submissions, and contests.
 - Support for languages other than Go.
 - Long-running, networked, or background processes.
 - Arbitrary external package downloads during compilation.
@@ -398,5 +405,6 @@ See the [community docs](https://www.golangforall.in/docs/intro) or [contribute]
 
 ## License
 
-*Add a license (MIT, Apache-2.0, etc.) — none specified yet.*
+This repository is licensed under the [MIT License](LICENSE). Third-party
+dependencies and content remain subject to their respective licenses.
 
