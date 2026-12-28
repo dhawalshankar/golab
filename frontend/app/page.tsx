@@ -171,6 +171,7 @@ export default function Home() {
                   });
                 }}
                 options={{
+                  ariaLabel: "Go code editor, main.go",
                   minimap: { enabled: false },
                   fontSize: 14,
                   fontFamily:
@@ -188,10 +189,16 @@ export default function Home() {
 
           <div className="term-window term-window-input">
             <div className="term-bar">
-              <span className="term-path">stdin</span>
-              <span className="term-hint">fed to fmt.Scan / os.Stdin</span>
+              <label className="term-path" htmlFor="program-input">
+                stdin<span className="sr-only"> (program input)</span>
+              </label>
+              <span id="program-input-hint" className="term-hint">
+                fed to fmt.Scan / os.Stdin
+              </span>
             </div>
             <textarea
+              id="program-input"
+              aria-describedby="program-input-hint"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="type program input here..."
@@ -202,7 +209,7 @@ export default function Home() {
         </section>
 
         {/* Right column */}
-        <section className="term-window golab-output">
+        <section className="term-window golab-output" aria-label="Program output">
           <div className="term-bar">
             <div className="term-dots">
               <span className="dot dot-red" />
@@ -224,8 +231,18 @@ export default function Home() {
                 building binary, streaming output…
               </p>
             )}
-            {stdout && <pre className="output-stdout">{stdout}</pre>}
-            {stderr && <pre className="output-stderr">{stderr}</pre>}
+            {stdout && (
+              <>
+                <h2 className="sr-only">Standard output</h2>
+                <pre className="output-stdout">{stdout}</pre>
+              </>
+            )}
+            {stderr && (
+              <>
+                <h2 className="sr-only">Error output</h2>
+                <pre className="output-stderr">{stderr}</pre>
+              </>
+            )}
           </div>
 
           <div className="output-status">
@@ -599,5 +616,18 @@ function StatusPill({ state }: { state: RunState }) {
     error: "failed",
     "connection-error": "no runner",
   };
-  return <span className={`status-pill ${state}`}>{labels[state]}</span>;
+  const announcements: Record<RunState, string> = {
+    idle: "Ready to run",
+    running: "Running Go program",
+    ok: "Program completed successfully",
+    error: "Program failed",
+    "connection-error": "Could not reach the GoLab runner",
+  };
+
+  return (
+    <span className={`status-pill ${state}`} role="status" aria-atomic="true">
+      <span aria-hidden="true">{labels[state]}</span>
+      <span className="sr-only">{announcements[state]}</span>
+    </span>
+  );
 }
