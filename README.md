@@ -548,3 +548,21 @@ This repository is licensed under the [MIT License](LICENSE). Third-party
 dependencies, trademarks, and any assets or content not owned by the project
 remain subject to their respective terms. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for contribution and licensing expectations.
+
+### Runner telemetry
+
+Each request to `/run` gets a fresh `X-Request-ID` response header. Search
+stderr for the matching `request_id` in JSON events. Validation starts the
+trace. Compilation and execution report elapsed milliseconds and exit codes
+when reached. Cleanup reports whether workspace removal succeeded. The final
+event records total elapsed time and the outcome, including busy rejections
+and timeouts. As in the runner response, exit code 124 counts as a timeout.
+These events omit request bodies, headers, program output and workspace paths.
+
+Set `GOLAB_METRICS=1` and restart the runner to enable
+`curl http://127.0.0.1:9090/metrics` on the runner host. Leave this endpoint
+out of public proxy routes. It returns JSON with cumulative
+`requests_by_outcome` counters and `duration_seconds_sum` across all requests.
+Divide the change in duration by the change in total count for the mean over
+a sampling interval. Counters reset on restart. The runner keeps no log files.
+Set retention in the service log collector. The public health check is unchanged.
