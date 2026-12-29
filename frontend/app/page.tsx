@@ -221,7 +221,7 @@ export default function Home() {
             )}
             {state === "running" && (
               <p className="output-empty output-empty-running">
-                building binary, streaming output…
+                compiling and running program…
               </p>
             )}
             {stdout && <pre className="output-stdout">{stdout}</pre>}
