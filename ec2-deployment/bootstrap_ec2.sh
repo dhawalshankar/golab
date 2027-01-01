@@ -10,6 +10,24 @@ echo "=================================================================="
 echo "🚀 GOLAB BACKEND RUNNER — AUTOMATED SERVER BOOTSTRAP"
 echo "=================================================================="
 
+# Pick the Caddy release for this host before changing anything. The checksums
+# come from caddy_<version>_checksums.txt on the GitHub release.
+CADDY_VERSION=2.11.9
+case "$(uname -m)" in
+    x86_64)
+        CADDY_ARCH=amd64
+        CADDY_SHA512=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75
+        ;;
+    aarch64)
+        CADDY_ARCH=arm64
+        CADDY_SHA512=9e5e76d7888542924de2c25353ae87c5f77e2a22c5b1198633cae13688922282e05383d142599205c88d8d80eee5e967d291214d7abce4835329a191b20dd6e0
+        ;;
+    *)
+        echo "Unsupported CPU architecture: $(uname -m). This script supports x86_64 and aarch64." >&2
+        exit 1
+        ;;
+esac
+
 # 1. Update OS and Install Core Toolchains
 echo "📦 [1/8] Updating package repository and installing Golang & Git..."
 sudo dnf update -y
@@ -28,10 +46,13 @@ echo "✓ Docker enabled and ec2-user added to docker group."
 
 # 3. Install Caddy Web Server (with automated Let's Encrypt HTTPS)
 echo "🔒 [3/8] Installing Caddy Web Server for Automatic TLS..."
-cd /tmp
-curl -sL -o caddy 'https://caddyserver.com/api/download?os=linux&arch=amd64'
-chmod +x caddy
-sudo mv caddy /usr/bin/caddy
+CADDY_TMP="$(mktemp -d)"
+cd "$CADDY_TMP"
+curl -fsSL -o caddy.tar.gz "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_${CADDY_ARCH}.tar.gz"
+echo "${CADDY_SHA512}  caddy.tar.gz" | sha512sum -c -
+tar -xzf caddy.tar.gz caddy
+sudo install -m 755 caddy /usr/bin/caddy
+rm -rf "$CADDY_TMP"
 sudo mkdir -p /etc/caddy
 
 if ! id "caddy" &>/dev/null; then

@@ -61,7 +61,7 @@ Follow these steps if you want to set up the server manually via the AWS Console
 2. Navigate to **EC2** -> **Instances** -> **Launch Instances**.
 3. Configure the instance parameters:
    - **Name:** `GoLab-Runner`
-   - **Application and OS Images:** `Amazon Linux 2023 AMI` (Kernel 6.1, 64-bit x86)
+   - **Application and OS Images:** `Amazon Linux 2023 AMI` (Kernel 6.1; 64-bit x86 for `t3`, 64-bit Arm for `t4g`)
    - **Instance Type:** `t3.micro` (Free-tier eligible) or `t4g.micro` (ARM64)
    - **Key Pair:** Create or select a `.pem` key pair (e.g. `golab-key.pem`)
 4. **Network Settings (Security Group):**
@@ -121,9 +121,13 @@ docker info
 Install Caddy for automated HTTPS certificates:
 ```bash
 cd /tmp
-curl -sL -o caddy 'https://caddyserver.com/api/download?os=linux&arch=amd64'
-chmod +x caddy
-sudo mv caddy /usr/bin/caddy
+ARCH=amd64   # use arm64 on t4g (ARM64) instances
+BASE=https://github.com/caddyserver/caddy/releases/download/v2.11.9
+curl -fsSLO "$BASE/caddy_2.11.9_linux_${ARCH}.tar.gz"
+curl -fsSLO "$BASE/caddy_2.11.9_checksums.txt"
+sha512sum --ignore-missing -c caddy_2.11.9_checksums.txt   # must print OK
+tar -xzf "caddy_2.11.9_linux_${ARCH}.tar.gz" caddy
+sudo install -m 755 caddy /usr/bin/caddy
 sudo mkdir -p /etc/caddy
 
 # Create system caddy user
