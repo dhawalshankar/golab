@@ -1,0 +1,86 @@
+.embed {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-height: 100vh;
+  padding: 12px;
+  background: #0d1117;
+  color: #e6edf3;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, monospace;
+}
+
+.embed > * {
+  min-width: 0;
+}
+
+.embed textarea,
+.embed pre {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  background: #0a0e14;
+  color: inherit;
+  font: inherit;
+  tab-size: 4;
+}
+
+.embed textarea {
+  resize: vertical;
+}
+
+.code {
+  min-height: 220px;
+}
+
+.embed pre {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.embed .stderr {
+  color: #ff7b72;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.actions button {
+  padding: 6px 16px;
+  border: 1px solid #00add8;
+  border-radius: 6px;
+  background: transparent;
+  color: #e6edf3;
+  font: inherit;
+  cursor: pointer;
+}
+
+.actions button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.actions a {
+  color: #00add8;
+  text-decoration: underline;
+}
+
+.status {
+  margin: 0;
+}
+
+.embed :focus-visible {
+  outline: 2px solid #00add8;
+  outline-offset: 2px;
+}

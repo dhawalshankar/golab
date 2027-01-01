@@ -3,18 +3,8 @@
 import { useState } from "react";
 import Editor from "@monaco-editor/react";
 import Image from "next/image";
-
-const DEFAULT_CODE = `package main
-
-import "fmt"
-
-func main() {
-\tvar name string
-\tfmt.Scanln(&name)
-
-\tfmt.Println("Hello", name)
-}
-`;
+import { DEFAULT_CODE } from "@/lib/default-code";
+import { useSharedCode } from "@/lib/shared-code";
 
 type RunResponse = {
   stdout: string;
@@ -29,8 +19,11 @@ type RunResponse = {
 type RunState = "idle" | "running" | "ok" | "error" | "connection-error";
 
 export default function Home() {
-  const [code, setCode] = useState(DEFAULT_CODE);
-  const [input, setInput] = useState("Dhawal");
+  const shared = useSharedCode();
+  const [typedCode, setCode] = useState<string | null>(null);
+  const [typedInput, setInput] = useState<string | null>(null);
+  const code = typedCode ?? shared.code ?? DEFAULT_CODE;
+  const input = typedInput ?? shared.input ?? "Dhawal";
   const [stdout, setStdout] = useState("");
   const [stderr, setStderr] = useState("");
   const [runtimeMs, setRuntimeMs] = useState<number | null>(null);

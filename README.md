@@ -386,6 +386,49 @@ http://localhost:3000
 
 ---
 
+## Embedding a playground in a tutorial
+
+`/embed` is a narrow, single-column playground with an editor, stdin, a Run
+button, the output and an "Open in GoLab" link that carries the current code to
+the full playground.
+
+1. Allow the tutorial site. Set `GOLAB_EMBED_ORIGINS` on the **frontend** to a
+   space-separated list of origins (scheme, host and optional port, no path),
+   then rebuild; it is read at build time.
+
+   ```bash
+   GOLAB_EMBED_ORIGINS="https://tutorials.example.com https://blog.example.org"
+   ```
+
+   Every page is served with `Content-Security-Policy: frame-ancestors 'self'`
+   plus this list. Unset means only GoLab itself can frame it. Nothing changes
+   on the runner: runs come from the GoLab origin, under the usual limits.
+
+2. Add the frame. The code, and optionally stdin, go in the URL fragment, each
+   encoded with `encodeURIComponent` and limited to 10 KB:
+
+   ```html
+   <iframe
+     title="Go playground: hello world"
+     src="https://golab.golangforall.in/embed#code=ENCODED_CODE&input=ENCODED_STDIN"
+     sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+     style="width: 100%; height: 640px; border: 0"
+   ></iframe>
+   ```
+
+The parent page cannot read or control the frame. The embed uses a plain text
+box, so Tab moves to the next control; there is no syntax highlighting.
+
+A demo is at `http://localhost:3000/embed-demo.html`. The browser test builds
+the frontend, stubs the runner and needs Google Chrome installed:
+
+```bash
+cd frontend
+npm run test:e2e
+```
+
+---
+
 ## Production deployment
 
 GoLab currently uses:
