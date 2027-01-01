@@ -37,6 +37,7 @@ the [roadmap](ROADMAP.md) for the staged plan and current limitations.
 - Separate compile, execution, and total timing information from the runner
 - Clear run states: idle → running → succeeded / failed / runner unreachable
 - Sandboxed execution using Docker on the backend
+- Opt-in share links that reopen the code and stdin
 
 ---
 
@@ -54,6 +55,7 @@ golab/
 ├── backend/
 │   ├── go.mod
 │   ├── main.go                  # HTTP runner service: /health, /run
+│   ├── snippets.go              # shared snippet storage: /snippets
 │   ├── deploy.sh                # EC2 deployment script
 │   └── sandbox/
 │       ├── compiler.Dockerfile  # Go compiler image
@@ -139,6 +141,7 @@ The frontend:
 
 * `GET /health`
 * `POST /run`
+* `POST /snippets`, `GET /snippets/{id}`, `DELETE /snippets/{id}` ([shared snippets](#shared-snippets))
 
 For every submission, the runner:
 
@@ -271,6 +274,45 @@ Example response:
 | `executionMs` | Time spent starting and running the sandboxed program   |
 | `totalMs`     | Total backend processing time                           |
 
+### Shared snippets
+
+Nothing is stored until a user presses **share** and then **create link**. The
+link has the form `/?s=<id>`.
+
+| Request                 | Body or header      | Success                                  |
+| ----------------------- | ------------------- | ---------------------------------------- |
+| `POST /snippets`        | `{ code, input }`   | `201` with `{ id, deleteKey, expiresAt }` |
+| `GET /snippets/{id}`    |                     | `200` with `{ code, input, expiresAt }`  |
+| `DELETE /snippets/{id}` | `X-Delete-Key: ...` | `204`                                    |
+
+Bad or oversized requests, and unknown fields such as program output, get
+`400`. Unknown or expired IDs get `404`, a wrong delete key gets `403`, and a
+full store gets `507`.
+
+**Storage and retention.** Each snippet is one JSON file in
+`GOLAB_SNIPPET_DIR` (default `data/snippets`, relative to the runner's working
+directory). A snippet expires 30 days after it was created, based on the file's
+modification time, so preserve timestamps when copying the directory. Expired
+files are removed when requested, at startup and hourly. At most 1000 snippets
+are kept.
+
+**Privacy.** A snippet stores the code, the stdin and a SHA-256 hash of the
+delete key. It stores no run output, account or IP address. IDs are random, but
+there is no other access control: anyone with the link can read the snippet,
+and the server operator can read the files. Users should not share secrets or
+personal data.
+
+**Deletion.** The creator's browser keeps the delete key in `localStorage` and
+shows a delete button. The key is also displayed, for use with `curl`. A lost
+key cannot be recovered. To take down a snippet as the operator, delete
+`<id>.json` from the data directory.
+
+**Abuse.** There is no rate limiting or content moderation. One client can fill
+all 1000 slots, which blocks new links until snippets expire or are removed.
+Existing links and `/run` keep working. Snippet contents are untrusted text:
+the frontend only puts them in the editor and stdin box, and nothing runs until
+the reader presses run. Add a rate limit at the reverse proxy if this is abused.
+
 ---
 
 ## Limits enforced by the backend
@@ -290,6 +332,8 @@ Example response:
 | Compiler PID limit         | 128        |
 | Runtime PID limit          | 32         |
 | Runtime network access     | Disabled   |
+| Snippet retention          | 30 days    |
+| Max stored snippets        | 1000       |
 
 Output beyond the configured capture limit is truncated.
 
@@ -331,6 +375,7 @@ PORT=8080
 FRONTEND_URL=http://localhost:3000
 GOLAB_COMPILER_IMAGE=golab-compiler:latest
 GOLAB_RUNTIME_IMAGE=golab-runtime:latest
+GOLAB_SNIPPET_DIR=data/snippets
 ```
 
 ### Build the sandbox images
@@ -497,7 +542,7 @@ Expected:
 * GoLab currently supports a single submitted `main.go` file and does not provide general multi-file/module project support.
 * External package downloads are not supported because compilation runs without network access.
 * The runner currently serializes jobs with a single execution lock because it is designed for a small EC2 instance.
-* There is currently no rate limiting or abuse protection on `/run`.
+* There is currently no rate limiting or abuse protection on `/run` or `/snippets`.
 * Output truncation is enforced, but the frontend does not yet explicitly show when output has been truncated.
 * Compile and execution still incur Docker/container startup overhead.
 * The compiler cache improves warm compilation significantly, but cold compilation can still be slower.
@@ -509,7 +554,7 @@ Expected:
 
 * [ ] Rate limiting / abuse protection on `/run`
 * [ ] Surface output-truncation in the UI
-* [ ] Shareable snippet links
+* [x] Shareable snippet links
 * [ ] Better compiler/runtime timing display
 * [ ] Multi-file Go project support
 * [ ] CI-based deployment instead of manual SSH + `deploy.sh`

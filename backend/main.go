@@ -17,6 +17,7 @@ import (
 const (
 	maxCodeSize   = 10 * 1024       // 10 KB
 	maxInputSize  = 10 * 1024       // 10 KB
+	maxBodySize   = 32 * 1024       // 32 KB
 	maxOutputSize = 1 * 1024 * 1024 // 1 MB
 
 	compileTimeout = 90 * time.Second
@@ -89,11 +90,11 @@ func enableCORS(next http.Handler) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", frontendURL)
 		w.Header().Set(
 			"Access-Control-Allow-Methods",
-			"GET, POST, OPTIONS",
+			"GET, POST, DELETE, OPTIONS",
 		)
 		w.Header().Set(
 			"Access-Control-Allow-Headers",
-			"Content-Type",
+			"Content-Type, X-Delete-Key",
 		)
 
 		if r.Method == http.MethodOptions {
@@ -434,7 +435,7 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(
 		w,
 		r.Body,
-		32*1024,
+		maxBodySize,
 	)
 
 	var req RunRequest
@@ -640,6 +641,18 @@ func main() {
 
 	mux.HandleFunc("/health", health)
 	mux.HandleFunc("/run", runCode)
+
+	snippets := &snippetStore{
+		dir: getenv("GOLAB_SNIPPET_DIR", defaultSnippetDir),
+		max: maxSnippets,
+	}
+	snippets.register(mux)
+	go func() {
+		for {
+			snippets.cleanup()
+			time.Sleep(time.Hour)
+		}
+	}()
 
 	handler := enableCORS(mux)
 

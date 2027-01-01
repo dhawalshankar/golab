@@ -15,3 +15,5 @@ backend/*.exe
 # OS
 .DS_Store
 Thumbs.db
+# Shared snippets stored by a local runner
+backend/data/
