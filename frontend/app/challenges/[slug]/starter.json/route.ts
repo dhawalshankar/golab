@@ -16,5 +16,11 @@ export async function GET(
   const { title, goal, starter, examples } =
     getChallenge((await params).slug) ?? notFound();
 
-  return Response.json({ title, goal, starter, input: examples[0].input });
+  return Response.json({
+    title,
+    goal,
+    starter,
+    input: examples[0].input,
+    examples: examples.map(({ input, output }) => ({ input, output })),
+  });
 }

@@ -302,6 +302,14 @@ html:has(.page) {
   color: var(--muted);
 }
 
+.exampleLink {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--cyan);
+  font-size: 13px;
+  text-decoration: underline;
+}
+
 .footer {
   display: flex;
   flex-wrap: wrap;

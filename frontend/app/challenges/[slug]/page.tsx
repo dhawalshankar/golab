@@ -61,6 +61,13 @@ export default async function ChallengePage({ params }: Props) {
                 <Text text={note} />
               </p>
             )}
+            <Link
+              className={styles.exampleLink}
+              href={`/?challenge=${challenge.slug}&example=${i + 1}`}
+              aria-label={`Open example ${i + 1} in the playground`}
+            >
+              Open this example in the playground
+            </Link>
           </section>
         ))}
 
