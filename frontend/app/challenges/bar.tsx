@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useState } from "react";
 
+import { selectExample } from "@/lib/challenge-example";
+
 import styles from "./challenges.module.css";
 
 type Props = { onLoad: (starter: string, input: string) => void };
 
 type Result =
-  | { slug: string; title: string; goal: string; problem?: undefined }
-  | { slug: string; problem: string };
+  | { slug: string; selection: string | null; title: string; goal: string; warning?: string; problem?: undefined }
+  | { slug: string; selection: string | null; problem: string };
 
 /** The line above the editor for /?challenge=<slug>. It also loads the challenge. */
 export default function ChallengeBar(props: Props) {
@@ -23,7 +25,9 @@ export default function ChallengeBar(props: Props) {
 }
 
 function Bar({ onLoad }: Props) {
-  const slug = useSearchParams().get("challenge");
+  const params = useSearchParams();
+  const slug = params.get("challenge");
+  const selection = params.get("example");
   const [result, setResult] = useState<Result>();
   const load = useEffectEvent(onLoad);
 
@@ -38,20 +42,24 @@ function Bar({ onLoad }: Props) {
           { signal: controller.signal },
         );
         if (response.status === 404) {
-          setResult({ slug, problem: "there is no challenge with this name." });
+          if (controller.signal.aborted) return;
+          setResult({ slug, selection, problem: "there is no challenge with this name." });
           return;
         }
         if (!response.ok) throw new Error(`status ${response.status}`);
 
-        const { title, goal, starter, input } = await response.json();
+        const { title, goal, starter, examples } = await response.json();
+        if (controller.signal.aborted) return;
+        const { input, warning } = selectExample(examples, selection);
         load(starter, input);
-        setResult({ slug, title, goal });
+        setResult({ slug, selection, title, goal, warning });
       } catch (err) {
         if (controller.signal.aborted) return;
 
         console.error(err);
         setResult({
           slug,
+          selection,
           problem: "could not load the challenge. reload the page to try again.",
         });
       }
@@ -59,13 +67,13 @@ function Bar({ onLoad }: Props) {
 
     loadChallenge(slug);
     return () => controller.abort();
-  }, [slug]);
+  }, [slug, selection]);
 
   if (!slug) return null;
 
   return (
     <div className={styles.bar} role="status">
-      {result?.slug !== slug ? (
+      {result?.slug !== slug || result.selection !== selection ? (
         "loading the challenge…"
       ) : result.problem !== undefined ? (
         <>
@@ -76,6 +84,7 @@ function Bar({ onLoad }: Props) {
         <>
           <b>{result.title}</b>
           <span>{result.goal}</span>
+          {result.warning && <span className={styles.problem}>{result.warning}</span>}
           {/* A new tab, because leaving the playground loses the code. */}
           <Link href={`/challenges/${slug}`} target="_blank">
             read the task
