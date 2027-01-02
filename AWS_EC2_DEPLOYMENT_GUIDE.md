@@ -39,6 +39,10 @@ Configure Caddy for `<API_DOMAIN>` and proxy requests to the runner on
 `<FRONTEND_ORIGIN>`. Replace placeholders in local deployment configuration;
 do not commit environment-specific values.
 
+Keep the `read_body` timeout from `ec2-deployment/Caddyfile` in that
+configuration. It ends an upload that stalls or trickles, and is longer than
+the runner's 10 s so that the runner's `408` reaches the client.
+
 Point the DNS record for `<API_DOMAIN>` to `<PUBLIC_IP>` or to the chosen
 load-balancer address. Verify TLS and the runner health endpoint after setup.
 
