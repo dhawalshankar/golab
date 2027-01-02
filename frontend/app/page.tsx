@@ -8,6 +8,7 @@ import Link from "next/link";
 import ChallengeBar from "./challenges/bar";
 import FileTabs, { tabId } from "./file-tabs";
 import { DEFAULT_CODE } from "@/lib/default-code";
+import { shouldHandleRunShortcut } from "@/lib/run-shortcut";
 import { useSharedCode } from "@/lib/shared-code";
 
 const NEW_FILE = "package main\n\n";
@@ -367,6 +368,30 @@ export default function Home() {
 
   const isRunning = state === "running";
   const hasResult = stdout || stderr || stdoutTruncated || stderrTruncated;
+  const runDisabled = isRunning || loading;
+  const runCodeRef = useRef(runCode);
+
+  useEffect(() => {
+    runCodeRef.current = runCode;
+  });
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!shouldHandleRunShortcut(event, runDisabled)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void runCodeRef.current();
+    }
+
+    // Capture phase intercepts Ctrl/Cmd+Enter before Monaco's insertLineAfter
+    // and guarantees the run flow triggers once regardless of editor focus.
+    window.addEventListener("keydown", handleKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, { capture: true });
+    };
+  }, [runDisabled]);
 
   return (
     <main className="golab-root">
@@ -498,9 +523,11 @@ export default function Home() {
                 )}
                 <button
                   onClick={runCode}
-                  disabled={isRunning || loading}
+                  disabled={runDisabled}
                   className="run-btn"
-                  aria-label="Run Go program"
+                  aria-label="Run Go program (Ctrl+Enter or Cmd+Enter)"
+                  aria-keyshortcuts="Control+Enter Meta+Enter"
+                  title="Run Go program (Ctrl+Enter / Cmd+Enter)"
                 >
                   <span className="run-caret">{isRunning ? "…" : "$"}</span>
                   <span className="run-cmd">
