@@ -39,6 +39,7 @@ current limitations.
 - Separate compile, execution, and total timing information from the runner
 - Clear run states: idle → running → succeeded / failed / cancelled / runner unreachable
 - A cancel button that stops the program on the runner too, not only in the browser
+- A `check examples` button for an opened challenge. It runs your program on the public examples, one after another, and compares the exit status and the exact stdout. It is not a judge: there are no hidden tests, and passing the examples doesn't prove that a solution is right
 - A small catalog of Go challenges at `/challenges`, with a filter for topic and difficulty. Each one opens in the playground with its starter code and an example as stdin
 - Sandboxed execution using Docker on the backend
 - Opt-in share links that reopen the code and stdin
