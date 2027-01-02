@@ -304,11 +304,11 @@ Docker resource limits now constrain runtime CPU, memory, process count, file si
 
 However, a public arbitrary-code runner remains an abuse target, particularly if many requests are sent repeatedly.
 
-### No rate limiting
+### Limited rate limiting
 
-`/run` does not currently have per-IP or global rate limiting.
-
-A public deployment should add basic abuse protection before wider adoption.
+`/run` has a per-address rate limit, but no global limit and no queue. It does
+not stop a client with many addresses. See the
+[README](README.md#busy-runner-and-rate-limit).
 
 ### Single runner
 
@@ -348,7 +348,6 @@ Should the 5-second runtime timeout remain fixed, or should individual tutorial 
 
 ## 12. Future considerations
 
-* Add rate limiting and abuse protection to `/run`.
 * Surface output truncation explicitly in the UI.
 * Improve timing display so compile time and execution time are both visible to users.
 * Explore pre-warmed compiler/runtime workers to reduce container startup latency.

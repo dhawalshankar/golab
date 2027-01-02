@@ -324,7 +324,7 @@ export default function Home() {
       let response = await send();
 
       // The runner is busy for up to a second while it cleans up after a cancel.
-      for (let i = 0; afterCancel && response.status === 429 && i < 10; i++) {
+      for (let i = 0; afterCancel && response.status === 503 && i < 10; i++) {
         await new Promise((resolve) => setTimeout(resolve, 200));
         response = await send();
       }

@@ -305,6 +305,37 @@ Closing the connection cancels the run. The runner stops the build or the progra
 | `executionMs` | Time spent starting and running the sandboxed program   |
 | `totalMs`     | Total backend processing time                           |
 
+### Busy runner and rate limit
+
+The runner reads and checks the whole request before it takes the execution
+slot, so a slow or invalid request does not block other runs.
+
+| Status | Meaning                                     | `Retry-After`           |
+| ------ | ------------------------------------------- | ----------------------- |
+| `503`  | The runner is busy with another program     | `1`                     |
+| `429`  | This address sent too many runs             | Seconds until the next  |
+| `408`  | The request body did not arrive in time     |                         |
+
+Each address can send 10 runs at once, then one more every 5 seconds (12 per
+minute). Every `POST /run` counts, including invalid and busy ones. IPv6
+addresses are counted per /64. Change the limit with `GOLAB_RUNS_PER_MINUTE`
+(`0` turns it off) and `GOLAB_RUN_BURST`, then restart the runner.
+
+Trade-offs:
+
+* People behind one address, such as a room at a meetup or a campus network,
+  share one allowance. Raise the limit for such an event.
+* The limit does not stop someone who has many addresses. There is no queue: a
+  run that finds the runner busy is refused, and the client may try again.
+* Caddy answers a client that never finishes its body only once the body ends.
+  The runner itself gives up on the request after 10 seconds, but the
+  connection to Caddy stays open. Limit that in Caddy's server timeouts.
+* The counts are kept in memory for at most 10,000 addresses, and reset on
+  restart. Beyond that number, the runner forgets an address early.
+* For connections from the runner's own machine, the address is the last entry
+  of `X-Forwarded-For`, which Caddy sets. A reverse proxy elsewhere, or a CDN
+  in front of Caddy, makes its users share an allowance.
+
 ### Shared snippets
 
 Nothing is stored until a user presses **share** and then **create link**. The
@@ -360,6 +391,9 @@ the reader presses run. Add a rate limit at the reverse proxy if this is abused.
 | Max stdout/stderr captured | 1 MB       |
 | Compile timeout            | 90 seconds |
 | Run timeout                | 5 seconds  |
+| Runs per client            | 10 at once, then 12 per minute |
+| Request headers / whole request read | 5 s / 10 s |
+| Response write / idle connection     | 145 s / 3 min |
 | Compiler memory            | 512 MB     |
 | Runtime memory             | 128 MB     |
 | Compiler CPU               | 1 CPU      |
@@ -624,7 +658,7 @@ Expected:
 * A program is a single package of up to 10 Go files. Folders, more packages and a `go.mod` of its own are not supported.
 * External package downloads are not supported because compilation runs without network access.
 * The runner currently serializes jobs with a single execution lock because it is designed for a small EC2 instance.
-* There is currently no rate limiting or abuse protection on `/run` or `/snippets`.
+* `/run` has a per-address rate limit and no queue. `/snippets` has no rate limit.
 * Output truncation is enforced, but the frontend does not yet explicitly show when output has been truncated.
 * Compile and execution still incur Docker/container startup overhead.
 * The compiler cache improves warm compilation significantly, but cold compilation can still be slower.
@@ -633,7 +667,7 @@ Expected:
 
 ## Roadmap
 
-* [ ] Rate limiting / abuse protection on `/run`
+* [x] Rate limiting / abuse protection on `/run`
 * [ ] Surface output-truncation in the UI
 * [x] Shareable snippet links
 * [ ] Better compiler/runtime timing display
@@ -681,8 +715,8 @@ Each request to `/run` gets a fresh `X-Request-ID` response header. Search
 stderr for the matching `request_id` in JSON events. Validation starts the
 trace. Compilation and execution report elapsed milliseconds and exit codes
 when reached. Cleanup reports whether workspace removal succeeded. The final
-event records total elapsed time and the outcome, including busy rejections
-and timeouts. As in the runner response, exit code 124 counts as a timeout.
+event records total elapsed time and the outcome, including busy and rate-limited
+rejections and timeouts. As in the runner response, exit code 124 counts as a timeout.
 These events omit request bodies, headers, program output and workspace paths.
 
 Set `GOLAB_METRICS=1` and restart the runner to enable

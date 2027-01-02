@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -502,27 +504,19 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// One execution at a time on the small server.
-	if !runLock.TryLock() {
-		outcome = "busy"
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{
-			"error": "Runner is busy. Please try again in a moment.",
+	// Read and check the whole request before taking the execution slot, so
+	// that a slow or bad request doesn't keep others from running.
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodySize))
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		writeJSON(w, http.StatusRequestTimeout, map[string]string{
+			"error": "Request body was not received in time",
 		})
 		return
 	}
 
-	defer runLock.Unlock()
-
-	// Limit HTTP request body.
-	r.Body = http.MaxBytesReader(
-		w,
-		r.Body,
-		maxBodySize,
-	)
-
 	var req RunRequest
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err != nil || json.Unmarshal(body, &req) != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "Invalid request body",
 		})
@@ -550,6 +544,18 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	// One execution at a time on the small server.
+	if !runLock.TryLock() {
+		outcome = "busy"
+		w.Header().Set("Retry-After", "1")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"error": "Runner is busy. Please try again in a moment.",
+		})
+		return
+	}
+
+	defer runLock.Unlock()
 
 	outcome = "workspace_error"
 	compilerImage := getenv(
@@ -729,7 +735,11 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/health", health)
-	mux.HandleFunc("/run", runCode)
+	run := http.HandlerFunc(runCode)
+	if perMinute := intFromEnv("GOLAB_RUNS_PER_MINUTE", defaultRunsPerMinute, 0); perMinute > 0 {
+		run = newRateLimiter(perMinute, intFromEnv("GOLAB_RUN_BURST", defaultRunBurst, 1)).limit(run)
+	}
+	mux.Handle("/run", run)
 
 	snippets := &snippetStore{
 		dir: getenv("GOLAB_SNIPPET_DIR", defaultSnippetDir),
@@ -760,10 +770,7 @@ func main() {
 
 	log.Println("Docker sandbox mode enabled")
 
-	if err := http.ListenAndServe(
-		address,
-		handler,
-	); err != nil {
+	if err := newServer(address, handler).ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }
