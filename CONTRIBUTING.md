@@ -61,8 +61,11 @@ Run the frontend checks from the repository root:
 ```bash
 cd frontend
 npm run lint
+npm test
 npm run build
 ```
+
+`npm test` needs Node.js 22.18 or newer, which can run TypeScript files.
 
 Run the backend check from the repository root:
 
@@ -72,6 +75,12 @@ go test ./...
 ```
 
 If a check cannot run in your environment, mention that in the pull request.
+
+## Challenges
+
+The Go challenges are files in `frontend/content/challenges/`. The
+[README](frontend/content/challenges/README.md) there says how to add one, where
+it can come from, and what a reviewer looks at.
 
 ## Pull requests
 

@@ -22,9 +22,10 @@ contests. Go is the first-class language. Java and JavaScript may be considered
 later, after the Go experience and secure execution model are mature. C++ is
 not part of the current direction.
 
-This is a product direction, not a feature list: these capabilities are not
-implemented yet. The current product remains a Go playground. See
-the [roadmap](ROADMAP.md) for the staged plan and current limitations.
+This is a product direction, not a feature list: apart from a first small set of
+challenges, these capabilities are not implemented yet. The current product
+remains a Go playground. See the [roadmap](ROADMAP.md) for the staged plan and
+current limitations.
 
 ---
 
@@ -38,6 +39,7 @@ the [roadmap](ROADMAP.md) for the staged plan and current limitations.
 - Separate compile, execution, and total timing information from the runner
 - Clear run states: idle → running → succeeded / failed / cancelled / runner unreachable
 - A cancel button that stops the program on the runner too, not only in the browser
+- A small catalog of Go challenges at `/challenges`, with a filter for topic and difficulty. Each one opens in the playground with its starter code and an example as stdin
 - Sandboxed execution using Docker on the backend
 - Opt-in share links that reopen the code and stdin
 
@@ -66,11 +68,18 @@ golab/
 │
 └── frontend/
     ├── app/
+    │   ├── challenges/          # list of challenges, page of each one
     │   ├── layout.tsx
+    │   ├── not-found.tsx
     │   ├── page.tsx             # main UI
     │   ├── file-tabs.tsx        # the tabs above the editor
     │   ├── globals.css
     │   └── favicon.ico
+    ├── content/
+    │   └── challenges/          # one folder per challenge, and how to add one
+    ├── lib/
+    │   ├── challenges.ts        # reads and checks the challenges
+    │   └── challenges.test.ts
     ├── public/
     ├── .env.local               # NEXT_PUBLIC_RUNNER_URL
     ├── next.config.ts
@@ -453,6 +462,13 @@ Open:
 
 ```text
 http://localhost:3000
+```
+
+The tests check how challenges are read, and every challenge in the repository.
+They need Node.js 22.18 or newer:
+
+```bash
+npm test
 ```
 
 ---

@@ -1,0 +1,18 @@
+{
+  "title": "Count the aisles",
+  "topic": "concurrency",
+  "difficulty": "medium",
+  "goal": "Start goroutines and collect their results over a channel.",
+  "examples": [
+    {
+      "input": "4 10 6\n12\n5 5 5 5\n",
+      "output": "aisle 1: 20\naisle 2: 12\naisle 3: 20\ntotal: 52\n"
+    },
+    {
+      "input": "100 250\n0 0 1\n",
+      "output": "aisle 1: 350\naisle 2: 1\ntotal: 351\n"
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

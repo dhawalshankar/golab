@@ -1,0 +1,19 @@
+{
+  "title": "Shirts on the shelf",
+  "topic": "sorting",
+  "difficulty": "medium",
+  "goal": "Sort a slice by two rules with your own comparison.",
+  "examples": [
+    {
+      "input": "L red\nS green\nXL blue\nM blue\nS black\n",
+      "output": "S black\nS green\nM blue\nL red\nXL blue\n"
+    },
+    {
+      "input": "M white\nM red\nM white\n",
+      "output": "M red\nM white\nM white\n",
+      "note": "There can be more than one of the same shirt."
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

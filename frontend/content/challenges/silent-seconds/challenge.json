@@ -1,0 +1,19 @@
+{
+  "title": "Silent seconds",
+  "topic": "input",
+  "difficulty": "easy",
+  "goal": "Read input line by line, and keep the empty lines.",
+  "examples": [
+    {
+      "input": "good morning\n\ncan everyone hear me?\n\n\n\nfine, let us start\n",
+      "output": "spoken: 3\nsilent: 4\n"
+    },
+    {
+      "input": "\n\nsorry, wrong room\n",
+      "output": "spoken: 1\nsilent: 2\n",
+      "note": "This talk starts with two seconds of silence."
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

@@ -1,0 +1,19 @@
+{
+  "title": "Check a cinema seat",
+  "topic": "errors",
+  "difficulty": "medium",
+  "goal": "Return an error that says what is wrong, and let the caller print it.",
+  "examples": [
+    {
+      "input": "C7\nK3\nB15\nHx\n",
+      "output": "row C, seat 7\nno row K\nno seat 15\nx is not a number\n"
+    },
+    {
+      "input": "A12\nZ99\nD0\n",
+      "output": "row A, seat 12\nno row Z\nno seat 0\n",
+      "note": "In `Z99` the row and the seat are wrong. The row is checked first."
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

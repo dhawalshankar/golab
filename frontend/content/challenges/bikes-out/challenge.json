@@ -1,0 +1,19 @@
+{
+  "title": "Bikes on the road",
+  "topic": "maps",
+  "difficulty": "easy",
+  "goal": "Store values in a map, look them up and delete them again.",
+  "examples": [
+    {
+      "input": "out 7 10\nout 3 12\nback 7 25\nout 9 30\nback 3 60\n",
+      "output": "bike 7: 15 min\nbike 3: 48 min\nstill out: 1\n",
+      "note": "Bike 9 never came back."
+    },
+    {
+      "input": "out 5 0\nback 5 20\nout 5 45\nback 5 50\n",
+      "output": "bike 5: 20 min\nbike 5: 5 min\nstill out: 0\n"
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

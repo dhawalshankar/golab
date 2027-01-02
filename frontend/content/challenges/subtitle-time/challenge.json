@@ -1,0 +1,19 @@
+{
+  "title": "Time for a subtitle",
+  "topic": "strings",
+  "difficulty": "easy",
+  "goal": "Count the characters of a text instead of its bytes.",
+  "examples": [
+    {
+      "input": "See you at the station\n",
+      "output": "1080 ms\n"
+    },
+    {
+      "input": "Où est la gare ?\n",
+      "output": "720 ms\n",
+      "note": "`ù` is one character, but two bytes."
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

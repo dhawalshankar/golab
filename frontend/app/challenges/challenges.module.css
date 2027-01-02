@@ -1,0 +1,363 @@
+/* The look of the playground in app/page.tsx. Only --muted is lighter, because
+   there is more text to read here. */
+.page {
+  --bg: #0a0e14;
+  --panel: #0d1117;
+  --panel-border: #21262d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --cyan: #00add8;
+  --green: #3fb950;
+  --red: #f85149;
+  --amber: #d29922;
+
+  min-height: 100vh;
+  padding: 14px 20px 48px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), ui-monospace, SFMono-Regular, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Dark scrollbars and selects, and no white behind the end of the page. */
+html:has(.page) {
+  background: #0a0e14;
+  color-scheme: dark;
+}
+
+.page a:focus-visible,
+.page select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.1;
+}
+
+.brand span {
+  display: block;
+  font-family: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand a {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+
+.brand a:hover {
+  color: var(--cyan);
+}
+
+.link {
+  display: inline-block;
+  padding: 5px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.link:hover {
+  color: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding-top: 32px;
+}
+
+.main h1 {
+  font-family: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.intro {
+  max-width: 70ch;
+  margin: 8px 0 16px;
+  color: var(--muted);
+}
+
+/* The list */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 24px 0 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.filters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filters select {
+  padding: 5px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.filters p {
+  margin-left: auto;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel);
+  transition: border-color 0.15s ease;
+}
+
+.card:hover,
+.card:focus-within {
+  border-color: var(--cyan);
+}
+
+.card h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* The link of the title covers the whole card. */
+.card a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.card > p {
+  flex: 1;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tags span {
+  padding: 1px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 100px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tags .easy {
+  color: var(--green);
+}
+
+.tags .medium {
+  color: var(--amber);
+}
+
+.tags .hard {
+  color: var(--red);
+}
+
+.empty {
+  padding: 32px 16px;
+  border: 1px dashed var(--panel-border);
+  border-radius: 8px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty p {
+  margin-bottom: 14px;
+}
+
+/* One challenge */
+
+.back {
+  display: inline-block;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.back:hover {
+  color: var(--cyan);
+}
+
+.challenge {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.goal {
+  padding-left: 12px;
+  border-left: 2px solid var(--cyan);
+  color: var(--muted);
+}
+
+.prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 76ch;
+}
+
+.prompt ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.challenge code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #1b222c;
+  font: inherit;
+  font-size: 0.93em;
+}
+
+.challenge h2 {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.example {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+
+.example > div {
+  overflow: hidden;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.example h3 {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--panel-border);
+  background: #11161d;
+  font-size: 12px;
+}
+
+.example pre {
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.note {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.open {
+  padding: 8px 14px;
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--cyan);
+  transition: background 0.15s ease;
+}
+
+.open:hover {
+  background: #0f2a35;
+}
+
+/* The line in the playground. The variables come from app/page.tsx there. */
+
+.bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  width: 100%;
+  max-width: 1440px;
+  margin: 12px auto 0;
+  padding: 7px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 12px;
+  color: #8b949e;
+}
+
+.bar b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.bar a {
+  margin-left: auto;
+  color: var(--cyan);
+}
+
+.bar a:hover {
+  text-decoration: underline;
+}
+
+.problem {
+  color: var(--red);
+}

@@ -50,7 +50,8 @@ It is directional, not a promise or a statement that listed features exist.
 
 ## Current scope
 
-The current product does not yet include a challenge catalog, hidden test
-judging, accounts, saved progress, contests, or Java/JavaScript execution.
+The current product has a first small challenge catalog. It does not yet include
+hidden test judging, accounts, saved progress, contests, or Java/JavaScript
+execution.
 Feature sequencing will depend on maintainer capacity, community feedback, and
 the security and operational work required for each stage.

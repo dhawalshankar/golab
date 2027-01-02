@@ -1,0 +1,19 @@
+{
+  "title": "Tickets on the kitchen rail",
+  "topic": "slices",
+  "difficulty": "easy",
+  "goal": "Add to both ends of a slice, and take its first element away.",
+  "examples": [
+    {
+      "input": "new 4\nnew 7\nrush 9\ndone\nnew 2\n",
+      "output": "4 7 2\n",
+      "note": "Ticket 9 was in a hurry, so `done` takes that one."
+    },
+    {
+      "input": "new 3\nrush 8\ndone\ndone\n",
+      "output": "empty\n"
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

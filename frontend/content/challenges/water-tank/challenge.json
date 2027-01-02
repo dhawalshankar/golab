@@ -1,0 +1,19 @@
+{
+  "title": "Fill the water tank",
+  "topic": "structs",
+  "difficulty": "medium",
+  "goal": "Write methods that change a struct through a pointer.",
+  "examples": [
+    {
+      "input": "100\nfill 80\nuse 30\nfill 70\n",
+      "output": "level: 100\nspilled: 20\n"
+    },
+    {
+      "input": "50\nfill 20\nuse 35\nfill 10\n",
+      "output": "level: 10\nspilled: 0\n",
+      "note": "Only 20 of the 35 liters were in the tank."
+    }
+  ],
+  "author": "Kukzze",
+  "license": "MIT"
+}

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import Image from "next/image";
+import Link from "next/link";
+import ChallengeBar from "./challenges/bar";
 import FileTabs, { tabId } from "./file-tabs";
 import { DEFAULT_CODE } from "@/lib/default-code";
 import { useSharedCode } from "@/lib/shared-code";
@@ -151,6 +153,13 @@ export default function Home() {
       editor.current?.setPosition({ lineNumber: 3, column: 1 });
       editor.current?.focus();
     }
+  }
+
+  // In place of all files. It takes the id of the open one, so that undo can
+  // still bring that one back.
+  function openProgram(code: string, stdin: string) {
+    setFileState([{ id: openId, name: "main.go", content: code }]);
+    setInput(stdin);
   }
 
   function deleteOpenFile() {
@@ -374,6 +383,9 @@ export default function Home() {
             </a>
           </div>
         </div>
+        <Link className="golab-link ml-auto mr-2" href="/challenges">
+          challenges
+        </Link>
         <a
           className="golab-link"
           href="https://go.dev"
@@ -384,6 +396,7 @@ export default function Home() {
         </a>
       </header>
 
+      <ChallengeBar onLoad={openProgram} />
       {(confirming || sharedSnippet || shareNotice) && (
         <section className="share-bar" aria-label="Share snippet">
           <p role="status">{shareNotice}</p>
