@@ -1,0 +1,19 @@
+{
+  "title": "Word tally",
+  "topic": "maps",
+  "difficulty": "easy",
+  "goal": "Count how often each word appears using a map and print the counts in alphabetical order.",
+  "examples": [
+    {
+      "input": "go map go slice map go\n",
+      "output": "go: 3\nmap: 2\nslice: 1\n"
+    },
+    {
+      "input": "red blue\nred green blue red\n",
+      "output": "blue: 2\ngreen: 1\nred: 3\n",
+      "note": "Words can be separated by spaces or newlines."
+    }
+  ],
+  "author": "bhavya70020",
+  "license": "MIT"
+}
