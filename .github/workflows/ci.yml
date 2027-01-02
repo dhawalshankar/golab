@@ -31,7 +31,7 @@ jobs:
 
       - name: Build backend
         working-directory: backend
-        run: go build ./...
+        run: go build -o "$RUNNER_TEMP/golab" .
 
   frontend:
     name: Frontend tests
