@@ -5,6 +5,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { flushSync } from "react-dom";
 
 const MAX_FILES = 10;
 const MAX_NAME_LENGTH = 64;
@@ -42,12 +43,12 @@ function nameProblem(name: string, otherNames: string[]) {
 
 // Moves only the tabs. scrollIntoView could move the page as well.
 function scrollToTab(id: number) {
-  const tab = document.getElementById(tabId(id));
-  const list = tab?.parentElement;
-  if (!tab || !list) return;
+  const slot = document.getElementById(tabId(id))?.parentElement;
+  const list = slot?.parentElement;
+  if (!slot || !list) return;
 
-  const end = tab.offsetLeft + tab.offsetWidth - list.clientWidth;
-  list.scrollLeft = Math.min(Math.max(list.scrollLeft, end), tab.offsetLeft);
+  const end = slot.offsetLeft + slot.offsetWidth - list.clientWidth;
+  list.scrollLeft = Math.min(Math.max(list.scrollLeft, end), slot.offsetLeft);
 }
 
 // One tab per file. Rename and delete are for the one that is open.
@@ -60,11 +61,12 @@ export default function FileTabs({
   onDelete,
 }: FileTabsProps) {
   const [naming, setNaming] = useState<"new" | "open" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const at = files.findIndex((file) => file.id === openId);
   const openName = files[at].name;
   const isFull = files.length >= MAX_FILES;
 
-  useEffect(() => scrollToTab(openId), [openId, openName]);
+  useEffect(() => scrollToTab(openId), [openId, openName, naming]);
 
   function openAndFocus(id: number) {
     onOpen(id);
@@ -74,6 +76,8 @@ export default function FileTabs({
   }
 
   function moveByKey(event: KeyboardEvent) {
+    // Arrow keys in the inline text editor move its caret, not the active tab.
+    if (!(event.target instanceof HTMLButtonElement) || event.target.getAttribute("role") !== "tab") return;
     const last = files.length - 1;
     const keys: Record<string, number | undefined> = {
       ArrowLeft: at === 0 ? last : at - 1,
@@ -98,15 +102,28 @@ export default function FileTabs({
   }
 
   function finishNaming(name: string | null, byKey: boolean) {
-    setNaming(null);
+    function close() {
+      setNaming(null);
+      setProblem(null);
+    }
 
     if (name && naming === "new") {
+      close();
       onAdd(name, byKey);
       return;
     }
 
-    if (name) onRename(name);
-    if (byKey) openAndFocus(openId);
+    if (byKey) {
+      // Restore the visible tab before moving keyboard focus back to it.
+      flushSync(() => {
+        close();
+        if (name) onRename(name);
+      });
+      openAndFocus(openId);
+    } else {
+      close();
+      if (name) onRename(name);
+    }
   }
 
   return (
@@ -120,35 +137,47 @@ export default function FileTabs({
           event.currentTarget.scrollLeft += event.deltaY;
         }}
       >
-        {files.map((file) => (
-          <button
-            key={file.id}
-            id={tabId(file.id)}
-            role="tab"
-            aria-selected={file.id === openId}
-            aria-controls="file-editor"
-            tabIndex={file.id === openId ? 0 : -1}
-            title={file.name}
-            className="file-tab"
-            onClick={() => onOpen(file.id)}
-          >
-            {file.name}
-          </button>
-        ))}
+        {files.map((file) => {
+          const editing = naming === "open" && file.id === openId;
+          return (
+            <div key={file.id} className="file-tab-slot" role="presentation">
+              <button
+                id={tabId(file.id)}
+                role="tab"
+                aria-selected={file.id === openId}
+                aria-controls="file-editor"
+                tabIndex={file.id === openId && !editing ? 0 : -1}
+                title={file.name}
+                className={editing ? "file-tab file-tab-editing" : "file-tab"}
+                onClick={() => onOpen(file.id)}
+              >
+                {file.name}
+              </button>
+              {editing && (
+                <NameField
+                  label={`New name of ${openName}`}
+                  start={openName}
+                  otherNames={files.filter((other) => other.id !== openId).map((other) => other.name)}
+                  problem={problem}
+                  onProblem={setProblem}
+                  onFinish={finishNaming}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      {naming ? (
+      {naming === "new" ? (
         <NameField
-          label={
-            naming === "new" ? "Name of the new file" : `New name of ${openName}`
-          }
-          start={naming === "new" ? "" : openName}
-          otherNames={files
-            .filter((file) => naming === "new" || file.id !== openId)
-            .map((file) => file.name)}
+          label="Name of the new file"
+          start=""
+          otherNames={files.map((file) => file.name)}
+          problem={problem}
+          onProblem={setProblem}
           onFinish={finishNaming}
         />
-      ) : (
+      ) : naming === null ? (
         <>
           <button
             className="file-btn"
@@ -188,6 +217,11 @@ export default function FileTabs({
             )}
           </div>
         </>
+      ) : null}
+      {problem && (
+        <p id="file-problem" role="alert" className="file-problem">
+          {problem}
+        </p>
       )}
     </div>
   );
@@ -197,18 +231,19 @@ type NameFieldProps = {
   label: string;
   start: string;
   otherNames: string[];
+  problem: string | null;
+  onProblem: (problem: string | null) => void;
   onFinish: (name: string | null, byKey: boolean) => void;
 };
 
-function NameField({ label, start, otherNames, onFinish }: NameFieldProps) {
+function NameField({ label, start, otherNames, problem, onProblem, onFinish }: NameFieldProps) {
   const [text, setText] = useState(start);
-  const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const finished = useRef(false);
   const name = text.trim();
 
   useEffect(() => {
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
     // Not the ending, so that it stays when the user starts to type.
     input.current?.setSelectionRange(0, start.replace(/\.go$/, "").length);
   }, [start]);
@@ -225,7 +260,7 @@ function NameField({ label, start, otherNames, onFinish }: NameFieldProps) {
     event.preventDefault();
 
     const found = nameProblem(name, otherNames);
-    if (found) setProblem(found);
+    if (found) onProblem(found);
     else finish(name, true);
   }
 
@@ -238,33 +273,29 @@ function NameField({ label, start, otherNames, onFinish }: NameFieldProps) {
   }
 
   return (
-    <>
-      <form className="file-name" onSubmit={submit}>
-        <input
-          ref={input}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setProblem(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") finish(null, true);
-          }}
-          onBlur={leave}
-          aria-label={label}
-          aria-invalid={problem !== null}
-          aria-describedby={problem ? "file-problem" : undefined}
-          placeholder="util.go"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-        />
-      </form>
-      {problem && (
-        <p id="file-problem" role="alert" className="file-problem">
-          {problem}
-        </p>
-      )}
-    </>
+    <form className="file-name" onSubmit={submit}>
+      <input
+        ref={input}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+          onProblem(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            finish(null, true);
+          }
+        }}
+        onBlur={leave}
+        aria-label={label}
+        aria-invalid={problem !== null}
+        aria-describedby={problem ? "file-problem" : undefined}
+        placeholder="util.go"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+      />
+    </form>
   );
 }

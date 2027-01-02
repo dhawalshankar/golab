@@ -885,6 +885,28 @@ export default function Home() {
           scrollbar-width: none;
         }
 
+        .file-tab-slot {
+          flex: 0 0 auto;
+          position: relative;
+          display: flex;
+          align-items: center;
+        }
+
+        /* Keep the selected tab's name available to the labelled editor panel. */
+        .file-tab.file-tab-editing {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          padding: 0;
+          border: 0;
+          clip-path: inset(50%);
+        }
+
+        .file-tab-slot .file-name {
+          flex: 0 0 160px;
+          width: 160px;
+        }
+
         .file-tab {
           flex: 0 0 auto;
           max-width: 180px;
