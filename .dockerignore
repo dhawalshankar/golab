@@ -47,3 +47,7 @@ Thumbs.db
 *.log
 
 backend/data
+
+# Runner deployment material is not part of the static Nginx image.
+AWS_EC2_DEPLOYMENT_GUIDE.md
+ec2-deployment/
