@@ -114,6 +114,25 @@ export default function Home() {
   const input = typedInput ?? embedShared.input ?? "Dhawal";
   const [stdout, setStdout] = useState("");
   const [stderr, setStderr] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+  useEffect(() => {
+  if (!copyStatus) return;
+
+  const timer = setTimeout(() => {
+    setCopyStatus("");
+  }, 2500);
+
+  return () => clearTimeout(timer);
+}, [copyStatus]);
+
+async function copyOutput(text: string, stream: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    setCopyStatus(`${stream} copied!`);
+  } catch {
+    setCopyStatus(`Failed to copy ${stream}`);
+  }
+}
   const [stdoutTruncated, setStdoutTruncated] = useState(false);
   const [stderrTruncated, setStderrTruncated] = useState(false);
   const [runtimeMs, setRuntimeMs] = useState<number | null>(null);
@@ -305,6 +324,7 @@ export default function Home() {
     setState("running");
     setStdout("");
     setStderr("");
+    setCopyStatus("");
     setStdoutTruncated(false);
     setStderrTruncated(false);
     setRuntimeMs(null);
@@ -363,6 +383,7 @@ export default function Home() {
       console.error(err);
       setState("connection-error");
       setStderr("could not reach the GoLab runner. is it running?");
+      
     }
   }
 
@@ -627,6 +648,9 @@ export default function Home() {
           </div>
 
           <div className="output-body">
+          <div role="status" aria-live="polite">
+  {copyStatus}
+</div>
             {!hasResult && state === "idle" && (
               <p className="output-empty">
                 run your program to see what it prints. nothing here yet.
@@ -643,6 +667,15 @@ export default function Home() {
             {(stdout || stdoutTruncated) && (
               <>
                 <h2 className="sr-only">Standard output</h2>
+                {stdout && (
+  <button
+    type="button"
+    className="share-btn"
+    onClick={() => copyOutput(stdout, "stdout")}
+  >
+    Copy stdout
+  </button>
+)}
                 <pre className="output-stdout">{stdout}</pre>
                 {stdoutTruncated && (
                   <p className="output-truncated" role="status">
@@ -654,6 +687,15 @@ export default function Home() {
             {(stderr || stderrTruncated) && (
               <>
                 <h2 className="sr-only">Error output</h2>
+                {stderr && (
+  <button
+    type="button"
+    className="share-btn"
+    onClick={() => copyOutput(stderr, "stderr")}
+  >
+    Copy stderr
+  </button>
+)}
                 <pre className="output-stderr">{stderr}</pre>
                 {stderrTruncated && (
                   <p className="output-truncated" role="status">
