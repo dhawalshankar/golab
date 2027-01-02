@@ -199,54 +199,40 @@ This allows local development against a local runner while production can point 
 
 ## 9. System overview
 
-```text
-Browser
-   │
-   │ Next.js frontend
-   │
-   │ POST /run
-   ▼
-golab.golangforall.in
-   │
-   ▼
-api.golangforall.in
-   │
-   ▼
-Caddy reverse proxy
-   │
-   ▼
-Go runner service
-(AWS EC2)
-   │
-   │
-   ├── Create temporary workspace
-   │
-   ├── Write submitted files → <tmp>/main.go, ...
-   │
-   ├── Start compiler Docker container
-   │       │
-   │       ├── Go 1.26 toolchain
-   │       ├── No network
-   │       ├── Resource limits
-   │       └── Persistent GOCACHE volume
-   │
-   ├── Produce executable → <tmp>/program
-   │
-   ├── Start runtime Docker container
-   │       │
-   │       ├── Lightweight Alpine image
-   │       ├── No network
-   │       ├── Resource limits
-   │       ├── Non-root execution
-   │       └── 5-second timeout
-   │
-   ├── Pass stdin to program
-   │
-   ├── Capture stdout/stderr
-   │
-   ├── Record compile/execution/total timings
-   │
-   └── Delete temporary workspace
+```mermaid
+flowchart TD
+    browser["Browser"]
+    frontend["Next.js frontend<br/>golab.golangforall.in"]
+    proxy["Caddy reverse proxy<br/>api.golangforall.in"]
+    response["JSON response<br/>stdout, stderr, exit code, timings"]
+
+    browser -->|"Load playground over HTTPS"| frontend
+    browser -->|"POST /run: code or files + stdin"| proxy
+
+    subgraph ec2["AWS EC2 runner"]
+        runner["Go runner service"]
+        workspace["Create temporary workspace<br/>Write submitted files"]
+        compiler["Compiler Docker container<br/>Go 1.26 toolchain<br/>No network; resource limits"]
+        cache[("Persistent GOCACHE volume")]
+        executable["Compiled executable"]
+        runtime["Runtime Docker container<br/>Lightweight Alpine image<br/>No network; resource limits<br/>Non-root; 5-second timeout"]
+        collect["Capture stdout/stderr<br/>Record compile, execution, and total timings"]
+        cleanup["Delete temporary workspace"]
+
+        runner --> workspace
+        workspace --> compiler
+        cache -.-> compiler
+        compiler --> executable
+        executable --> runtime
+        runner -->|"stdin"| runtime
+        runtime --> collect
+        collect --> cleanup
+    end
+
+    proxy --> runner
+    cleanup --> response
+    response --> proxy
+    proxy --> browser
 ```
 
 ### Production domains

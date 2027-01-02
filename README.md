@@ -96,44 +96,37 @@ boundary. The Next.js frontend is public-facing; the Go runner is independently
 deployed and is the only component allowed to create compiler and runtime
 containers.
 
-```text
-                    HTTPS
-                       │
-                       ▼
-┌─────────────────────────────────────┐
-│            Vercel                   │
-│                                     │
-│  golab.golangforall.in              │
-│  Next.js + React + TypeScript       │
-│  Monaco Editor                      │
-└──────────────────┬──────────────────┘
-                   │
-                   │ POST /run
-                   ▼
-┌─────────────────────────────────────┐
-│        api.golangforall.in          │
-│                                     │
-│              Caddy                  │
-│         reverse proxy / TLS         │
-└──────────────────┬──────────────────┘
-                   │
-                   ▼
-┌─────────────────────────────────────┐
-│          AWS EC2 runner             │
-│                                     │
-│      Go HTTP service :8080          │
-│               │                     │
-│       ┌───────┴────────┐            │
-│       ▼                ▼            │
-│  Compiler Docker   Runtime Docker   │
-│      image             image        │
-│       │                │            │
-│    go build          program        │
-│       │                │            │
-│       └───────┬────────┘            │
-│               ▼                     │
-│       sandboxed execution           │
-└─────────────────────────────────────┘
+```mermaid
+flowchart TD
+    browser["Browser"]
+    frontend["Vercel<br/>golab.golangforall.in<br/>Next.js + React + TypeScript<br/>Monaco Editor"]
+    proxy["Caddy reverse proxy / TLS<br/>api.golangforall.in"]
+    result["JSON result<br/>stdout, stderr, exit code, timings"]
+
+    browser -->|"Load playground over HTTPS"| frontend
+    browser -->|"POST /run: code or files + stdin"| proxy
+
+    subgraph runner_env["AWS EC2 runner"]
+        runner["Go HTTP service :8080"]
+        workspace["Temporary workspace"]
+        compiler["Compiler Docker image<br/>Go toolchain"]
+        executable["Compiled executable"]
+        runtime["Runtime Docker image<br/>Sandboxed execution"]
+        cache[("Persistent GOCACHE volume")]
+
+        runner --> workspace
+        workspace --> compiler
+        cache -.-> compiler
+        compiler --> executable
+        executable --> runtime
+        runner -->|"stdin"| runtime
+        runtime -->|"stdout, stderr, exit code, timings"| runner
+    end
+
+    proxy --> runner
+    runner --> result
+    result --> proxy
+    proxy --> browser
 ```
 
 ### Frontend
@@ -574,13 +567,16 @@ https://api.golangforall.in
 
 ### Deployment flow
 
-```text
-Pull request
-  └── GitHub Actions: Go tests/build + frontend tests/lint/build/browser tests
-
-Merge to main
-  └── same checks pass
-        └── GitHub Actions OIDC role → AWS Systems Manager → EC2 deploy script
+```mermaid
+flowchart TD
+    pr["Pull request"] --> pr_checks["GitHub Actions checks<br/>Go tests/build + frontend tests/lint/build/browser tests"]
+    pr_checks -->|"Checks pass; merge"| main["main branch"]
+    main --> main_checks["Same checks run on main"]
+    main_checks --> deploy_gate{"EC2_DEPLOY_ENABLED is true?"}
+    deploy_gate -->|Yes| oidc["GitHub Actions assumes AWS role with OIDC"]
+    oidc --> ssm["AWS Systems Manager"]
+    ssm --> deploy["EC2 deploy script"]
+    deploy_gate -->|No| skipped["Deployment skipped"]
 ```
 
 The deployment job runs only on `main`, after both CI jobs pass, and only when
