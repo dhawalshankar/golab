@@ -559,9 +559,10 @@ One-time AWS setup:
 1. Add the GitHub OIDC identity provider `https://token.actions.githubusercontent.com`
    to the AWS account, with audience `sts.amazonaws.com`.
 2. Create a role trusted only for
-   `repo:DhawalShankar/golab:ref:refs/heads/main`. Its policy should allow
-   `ssm:SendCommand` for `AWS-RunShellScript` on this EC2 instance and
-   `ssm:GetCommandInvocation` to check the command result.
+   `repo:dhawalshankar@130208891/golab@1376923798:ref:refs/heads/main`.
+   GitHub uses immutable OIDC subjects for this repository. The role policy
+   should allow `ssm:SendCommand` for `AWS-RunShellScript` on this EC2 instance
+   and `ssm:GetCommandInvocation` to check the command result.
 3. Ensure the instance is online in Systems Manager and its instance profile
    includes `AmazonSSMManagedInstanceCore`.
 4. In GitHub **Settings → Secrets and variables → Actions → Variables**, add:
@@ -627,7 +628,6 @@ Expected:
 * Output truncation is enforced, but the frontend does not yet explicitly show when output has been truncated.
 * Compile and execution still incur Docker/container startup overhead.
 * The compiler cache improves warm compilation significantly, but cold compilation can still be slower.
-* Automatic EC2 deployment requires the one-time GitHub OIDC role and repository-variable setup above.
 
 ---
 
@@ -638,7 +638,7 @@ Expected:
 * [x] Shareable snippet links
 * [ ] Better compiler/runtime timing display
 * [x] Multi-file Go project support
-* [ ] Configure the GitHub OIDC role and enable automatic EC2 deployment
+* [x] Configure the GitHub OIDC role and enable automatic EC2 deployment
 * [ ] Pre-warmed compiler/runtime workers for lower latency
 * [ ] More advanced execution monitoring and isolation
 
