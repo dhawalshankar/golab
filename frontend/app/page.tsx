@@ -6,24 +6,19 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 import Image from "next/image";
 import Link from "next/link";
 import ChallengeBar from "./challenges/bar";
+import Checks from "./challenges/checks";
 import FileTabs, { tabId } from "./file-tabs";
+import {
+  checkExamples,
+  type Check,
+  type VisibleExample,
+} from "@/lib/check-examples";
 import { DEFAULT_CODE } from "@/lib/default-code";
 import { shouldHandleRunShortcut } from "@/lib/run-shortcut";
+import { errorMessage, type RunResponse } from "@/lib/runner";
 import { useSharedCode } from "@/lib/shared-code";
 
 const NEW_FILE = "package main\n\n";
-
-type RunResponse = {
-  stdout: string;
-  stderr: string;
-  stdoutTruncated?: boolean;
-  stderrTruncated?: boolean;
-  exitCode: number;
-  runtimeMs: number;
-  compileMs?: number;
-  executionMs?: number;
-  totalMs?: number;
-};
 
 type EditorFile = { id: number; name: string; content: string };
 
@@ -53,21 +48,6 @@ function savedKey(id: string) {
   } catch {
     return null;
   }
-}
-
-async function errorMessage(response: Response) {
-  try {
-    const data: unknown = await response.json();
-    if (
-      typeof data === "object" &&
-      data !== null &&
-      "error" in data &&
-      typeof data.error === "string"
-    ) {
-      return data.error;
-    }
-  } catch {}
-  return `runner error (${response.status})`;
 }
 
 function isSharedFile(value: unknown): value is SharedFile {
@@ -123,6 +103,14 @@ export default function Home() {
   const [exitCode, setExitCode] = useState<number | null>(null);
   const [state, setState] = useState<RunState>("idle");
   const controller = useRef<AbortController | null>(null);
+  // Whether the last run or check was cancelled.
+  const afterCancel = useRef(false);
+  const [examples, setExamples] = useState<VisibleExample[] | null>(null);
+  // The result of the last check, with the files it was for.
+  const [checked, setChecked] = useState<{
+    checks: Check[];
+    files: EditorFile[];
+  } | null>(null);
   const editor = useRef<Parameters<OnMount>[0] | null>(null);
   const nextId = useRef(1);
   const openFile = files.find((file) => file.id === openId) ?? files[0];
@@ -162,9 +150,15 @@ export default function Home() {
 
   // In place of all files. It takes the id of the open one, so that undo can
   // still bring that one back.
-  function openProgram(code: string, stdin: string) {
-    setFileState([{ id: openId, name: "main.go", content: code }]);
-    setInput(stdin);
+  function openChallenge(starter: string, examples: VisibleExample[]) {
+    if (isChecking) {
+      cancelRun();
+      controller.current = null;
+    }
+    setFileState([{ id: openId, name: "main.go", content: starter }]);
+    setInput(examples[0].input);
+    setExamples(examples);
+    setChecked(null);
   }
 
   function deleteOpenFile() {
@@ -175,7 +169,8 @@ export default function Home() {
 
   function cancelRun() {
     controller.current?.abort();
-    setState("cancelled");
+    afterCancel.current = true;
+    if (isRunning) setState("cancelled");
   }
 
   const [confirming, setConfirming] = useState(false);
@@ -291,9 +286,11 @@ export default function Home() {
     }
   }
 
-  async function runCode() {
+  /** Gets ready to send the program in the editor to the runner. */
+  function startProgram() {
     const { signal } = (controller.current = new AbortController());
-    const afterCancel = state === "cancelled";
+    const wasCancelled = afterCancel.current;
+    afterCancel.current = false;
 
     // A single main.go goes out as `code`, so it also runs on a runner that
     // doesn't know `files` yet. The two are not deployed together.
@@ -301,6 +298,41 @@ export default function Home() {
       files.length === 1 && files[0].name === "main.go"
         ? { code: files[0].content }
         : { files: files.map(({ name, content }) => ({ name, content })) };
+
+    async function send(input: string) {
+      const post = () =>
+        fetch(`${RUNNER_URL}/run`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...program, input }),
+          signal,
+        });
+
+      let response = await post();
+
+      // The runner is busy for up to a second while it cleans up after a cancel.
+      for (let i = 0; wasCancelled && response.status === 429 && i < 10; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        response = await post();
+      }
+      return response;
+    }
+
+    return { signal, send };
+  }
+
+  async function runExamples() {
+    if (!examples) return;
+    const { signal, send } = startProgram();
+
+    await checkExamples(examples, send, signal, (checks) => {
+      // Another challenge may have been opened since.
+      if (controller.current?.signal === signal) setChecked({ checks, files });
+    });
+  }
+
+  async function runCode() {
+    const { signal, send } = startProgram();
 
     setState("running");
     setStdout("");
@@ -314,22 +346,7 @@ export default function Home() {
     setExitCode(null);
 
     try {
-      const send = () =>
-        fetch(`${RUNNER_URL}/run`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...program, input }),
-          signal,
-        });
-
-      let response = await send();
-
-      // The runner is busy for up to a second while it cleans up after a cancel.
-      for (let i = 0; afterCancel && response.status === 429 && i < 10; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 200));
-        response = await send();
-      }
-
+      const response = await send(input);
       const raw = await response.text();
 
       if (!response.ok) {
@@ -368,7 +385,9 @@ export default function Home() {
 
   const isRunning = state === "running";
   const hasResult = stdout || stderr || stdoutTruncated || stderrTruncated;
-  const runDisabled = isRunning || loading;
+  const isChecking =
+    checked?.checks.some(({ status }) => status === "running") ?? false;
+  const runDisabled = isRunning || isChecking || loading;
   const runCodeRef = useRef(runCode);
 
   useEffect(() => {
@@ -429,7 +448,16 @@ export default function Home() {
         </a>
       </header>
 
-      <ChallengeBar onLoad={openProgram} />
+      <ChallengeBar onLoad={openChallenge} />
+      {examples && (
+        <Checks
+          examples={examples}
+          checks={checked?.checks ?? null}
+          outdated={checked !== null && checked.files !== files}
+          disabled={runDisabled}
+          onCheck={runExamples}
+        />
+      )}
       {(confirming || sharedSnippet || shareNotice) && (
         <section className="share-bar" aria-label="Share snippet">
           <p role="status">{shareNotice}</p>
@@ -511,11 +539,11 @@ export default function Home() {
               <div className="run-actions">
                 {/* Not the run button itself, so a double click on that
                     doesn't cancel the run it just started. */}
-                {isRunning && (
+                {(isRunning || isChecking) && (
                   <button
                     onClick={cancelRun}
                     className="run-btn"
-                    aria-label="Cancel the run"
+                    aria-label={isRunning ? "Cancel the run" : "Cancel the check"}
                   >
                     <span className="cancel-caret">^C</span>
                     <span>cancel</span>

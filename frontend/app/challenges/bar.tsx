@@ -4,9 +4,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useState } from "react";
 
+import type { VisibleExample } from "@/lib/check-examples";
+
 import styles from "./challenges.module.css";
 
-type Props = { onLoad: (starter: string, input: string) => void };
+type Props = {
+  onLoad: (starter: string, examples: VisibleExample[]) => void;
+};
 
 type Result =
   | { slug: string; title: string; goal: string; problem?: undefined }
@@ -43,8 +47,8 @@ function Bar({ onLoad }: Props) {
         }
         if (!response.ok) throw new Error(`status ${response.status}`);
 
-        const { title, goal, starter, input } = await response.json();
-        load(starter, input);
+        const { title, goal, starter, examples } = await response.json();
+        load(starter, examples);
         setResult({ slug, title, goal });
       } catch (err) {
         if (controller.signal.aborted) return;
