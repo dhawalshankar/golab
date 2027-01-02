@@ -225,6 +225,16 @@ Configure Caddy to forward incoming traffic from `api.golangforall.in` to `local
 ```bash
 # 1. Write Caddyfile
 sudo tee /etc/caddy/Caddyfile > /dev/null << 'EOF'
+{
+	servers {
+		timeouts {
+			# Ends an upload that stalls or trickles. Longer than the runner's
+			# 10 s, so that its 408 reaches the client.
+			read_body 15s
+		}
+	}
+}
+
 api.golangforall.in {
     reverse_proxy localhost:8080
 }

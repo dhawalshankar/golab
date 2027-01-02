@@ -327,9 +327,11 @@ Trade-offs:
   share one allowance. Raise the limit for such an event.
 * The limit does not stop someone who has many addresses. There is no queue: a
   run that finds the runner busy is refused, and the client may try again.
-* Caddy answers a client that never finishes its body only once the body ends.
-  The runner itself gives up on the request after 10 seconds, but the
-  connection to Caddy stays open. Limit that in Caddy's server timeouts.
+* The runner gives up on a request body after 10 seconds. Over HTTP/1.1, Caddy
+  passes the `408` on only when it stops reading the body, which the
+  `read_body` timeout in `ec2-deployment/Caddyfile` does after 15 seconds.
+  Deploying does not copy that file: on an existing server, copy it to
+  `/etc/caddy/Caddyfile` and run `sudo systemctl reload caddy`.
 * The counts are kept in memory for at most 10,000 addresses, and reset on
   restart. Beyond that number, the runner forgets an address early.
 * For connections from the runner's own machine, the address is the last entry
