@@ -1,23 +1,8 @@
-# Dockship Containerization: golab
+# GoLab CI/CD
 
-This project was containerized by **Dockship**.
+GitHub Actions validates the actual Go backend and Next.js frontend. A successful
+push to `main` can deploy the runner to EC2 through AWS Systems Manager using
+GitHub OIDC; the workflow does not publish the repository-root Nginx image.
 
-## Detected Stack
-- **Language / Runtime:** Static Web (alpine)
-- **Exposed Port(s):** 80
-
-## Generated Artifacts
-- `Dockerfile`: Multi-stage, non-root, cache-optimized image
-- `.dockerignore`: Prevents bloat and keeps credentials safe
-- `.github/workflows/ci.yml`: GitHub Actions build & push pipeline
-
-## How to Run Locally
-
-### Using Docker
-```bash
-docker build -t golab .
-docker run -p 80:80 golab
-```
-
-## Required CI Secrets
-- Automatically uses default `GITHUB_TOKEN` for `ghcr.io`
+See the production deployment section in `README.md` for the one-time AWS role,
+Systems Manager, and GitHub Actions variable setup.

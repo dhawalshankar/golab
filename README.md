@@ -539,50 +539,46 @@ https://api.golangforall.in
 ### Deployment flow
 
 ```text
-Laptop
-  │
-  │ git push
-  ▼
-GitHub
-  │
-  │ git pull
-  ▼
-AWS EC2
-  │
-  ├── go build
-  ├── Docker build cache volume
-  └── systemctl restart golab
+Pull request
+  └── GitHub Actions: Go tests/build + frontend tests/lint/build/browser tests
+
+Merge to main
+  └── same checks pass
+        └── GitHub Actions OIDC role → AWS Systems Manager → EC2 deploy script
 ```
 
-### Ship code changes from your laptop
+The deployment job runs only on `main`, after both CI jobs pass, and only when
+the `EC2_DEPLOY_ENABLED` repository variable is set to `true`. GitHub Actions
+uses OIDC and Systems Manager; it does not need a long-lived AWS key or inbound
+SSH access to the instance.
 
-```bash
-git add .
-git commit -m "Update runner"
-git push
-```
+### Enable automatic EC2 deployment
 
-### Apply the update on EC2
+One-time AWS setup:
 
-```bash
-ssh -i "$HOME/.ssh/golab-key.pem" ec2-user@54.79.80.188
-```
+1. Add the GitHub OIDC identity provider `https://token.actions.githubusercontent.com`
+   to the AWS account, with audience `sts.amazonaws.com`.
+2. Create a role trusted only for
+   `repo:DhawalShankar/golab:ref:refs/heads/main`. Its policy should allow
+   `ssm:SendCommand` for `AWS-RunShellScript` on this EC2 instance and
+   `ssm:GetCommandInvocation` to check the command result.
+3. Ensure the instance is online in Systems Manager and its instance profile
+   includes `AmazonSSMManagedInstanceCore`.
+4. In GitHub **Settings → Secrets and variables → Actions → Variables**, add:
 
-Then:
+   | Variable | Value |
+   |---|---|
+   | `AWS_ROLE_ARN` | ARN of the OIDC deployment role |
+   | `AWS_REGION` | AWS region containing the EC2 instance |
+   | `EC2_INSTANCE_ID` | Instance ID of the GoLab runner |
+   | `EC2_DEPLOY_ENABLED` | Set to `true` after the role and instance are ready |
 
-```bash
-cd ~/golab/backend
-./deploy.sh
-```
+After setup, merging to `main` triggers deployment automatically. To redeploy
+manually, run the `ci` workflow from the `main` branch in GitHub Actions.
 
-The deployment script:
-
-1. Pulls the latest `main` branch.
-2. Builds the Go runner binary.
-3. Ensures the `golab-go-cache` Docker volume exists.
-4. Ensures the cache is owned by the sandbox user.
-5. Restarts the `golab` systemd service.
-6. Verifies that the service is running.
+The EC2 deployment script pulls `main`, builds the Go runner, ensures the
+Docker build-cache volume is ready, restarts `golab`, and checks that the
+service is active.
 
 ### One-time EC2 sandbox setup
 
@@ -631,7 +627,7 @@ Expected:
 * Output truncation is enforced, but the frontend does not yet explicitly show when output has been truncated.
 * Compile and execution still incur Docker/container startup overhead.
 * The compiler cache improves warm compilation significantly, but cold compilation can still be slower.
-* The production runner is currently managed through manual Git pull + `deploy.sh` deployment rather than CI/CD.
+* Automatic EC2 deployment requires the one-time GitHub OIDC role and repository-variable setup above.
 
 ---
 
@@ -642,7 +638,7 @@ Expected:
 * [x] Shareable snippet links
 * [ ] Better compiler/runtime timing display
 * [x] Multi-file Go project support
-* [ ] CI-based deployment instead of manual SSH + `deploy.sh`
+* [ ] Configure the GitHub OIDC role and enable automatic EC2 deployment
 * [ ] Pre-warmed compiler/runtime workers for lower latency
 * [ ] More advanced execution monitoring and isolation
 
