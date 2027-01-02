@@ -15,6 +15,8 @@ const NEW_FILE = "package main\n\n";
 type RunResponse = {
   stdout: string;
   stderr: string;
+  stdoutTruncated?: boolean;
+  stderrTruncated?: boolean;
   exitCode: number;
   runtimeMs: number;
   compileMs?: number;
@@ -111,6 +113,8 @@ export default function Home() {
   const input = typedInput ?? embedShared.input ?? "Dhawal";
   const [stdout, setStdout] = useState("");
   const [stderr, setStderr] = useState("");
+  const [stdoutTruncated, setStdoutTruncated] = useState(false);
+  const [stderrTruncated, setStderrTruncated] = useState(false);
   const [runtimeMs, setRuntimeMs] = useState<number | null>(null);
   const [compileMs, setCompileMs] = useState<number | null>(null);
   const [executionMs, setExecutionMs] = useState<number | null>(null);
@@ -300,6 +304,8 @@ export default function Home() {
     setState("running");
     setStdout("");
     setStderr("");
+    setStdoutTruncated(false);
+    setStderrTruncated(false);
     setRuntimeMs(null);
     setCompileMs(null);
     setExecutionMs(null);
@@ -342,6 +348,8 @@ export default function Home() {
 
       setStdout(data.stdout ?? "");
       setStderr(data.stderr ?? "");
+      setStdoutTruncated(Boolean(data.stdoutTruncated));
+      setStderrTruncated(Boolean(data.stderrTruncated));
       setRuntimeMs(data.runtimeMs);
       setCompileMs(data.compileMs ?? null);
       setExecutionMs(data.executionMs ?? null);
@@ -358,7 +366,7 @@ export default function Home() {
   }
 
   const isRunning = state === "running";
-  const hasResult = stdout || stderr;
+  const hasResult = stdout || stderr || stdoutTruncated || stderrTruncated;
 
   return (
     <main className="golab-root">
@@ -605,16 +613,26 @@ export default function Home() {
             {state === "cancelled" && (
               <p className="output-empty">run cancelled.</p>
             )}
-            {stdout && (
+            {(stdout || stdoutTruncated) && (
               <>
                 <h2 className="sr-only">Standard output</h2>
                 <pre className="output-stdout">{stdout}</pre>
+                {stdoutTruncated && (
+                  <p className="output-truncated" role="status">
+                    stdout truncated (exceeded output limit)
+                  </p>
+                )}
               </>
             )}
-            {stderr && (
+            {(stderr || stderrTruncated) && (
               <>
                 <h2 className="sr-only">Error output</h2>
                 <pre className="output-stderr">{stderr}</pre>
+                {stderrTruncated && (
+                  <p className="output-truncated" role="status">
+                    stderr truncated (exceeded output limit)
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -1096,6 +1114,12 @@ export default function Home() {
           line-height: 1.55;
           color: var(--red);
           margin: 0;
+        }
+
+        .output-truncated {
+          margin: 6px 0 12px;
+          font-size: 11.5px;
+          color: var(--amber);
         }
 
         .output-status {

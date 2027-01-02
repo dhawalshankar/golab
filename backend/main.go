@@ -44,13 +44,15 @@ type RunRequest struct {
 }
 
 type RunResponse struct {
-	Stdout      string `json:"stdout"`
-	Stderr      string `json:"stderr"`
-	ExitCode    int    `json:"exitCode"`
-	Runtime     int64  `json:"runtimeMs"` // Backward-compatible field for the frontend.
-	CompileMs   int64  `json:"compileMs"`
-	ExecutionMs int64  `json:"executionMs"`
-	TotalMs     int64  `json:"totalMs"`
+	Stdout          string `json:"stdout"`
+	Stderr          string `json:"stderr"`
+	StdoutTruncated bool   `json:"stdoutTruncated"`
+	StderrTruncated bool   `json:"stderrTruncated"`
+	ExitCode        int    `json:"exitCode"`
+	Runtime         int64  `json:"runtimeMs"` // Backward-compatible field for the frontend.
+	CompileMs       int64  `json:"compileMs"`
+	ExecutionMs     int64  `json:"executionMs"`
+	TotalMs         int64  `json:"totalMs"`
 }
 
 type LimitedBuffer struct {
@@ -173,7 +175,7 @@ func compileInDocker(
 	dir string,
 	image string,
 	files []SourceFile,
-) (string, int, int64, error) {
+) (string, bool, int, int64, error) {
 
 	ctx, cancel := context.WithTimeout(
 		parent,
@@ -271,14 +273,14 @@ func compileInDocker(
 
 		removeCancelled(containerName)
 
-		return "", 1, runtimeMs, parent.Err()
+		return "", false, 1, runtimeMs, parent.Err()
 	}
 
 	if ctx.Err() == context.DeadlineExceeded {
 
 		removeContainer(containerName)
 
-		return "", 124, runtimeMs, ctx.Err()
+		return "", false, 124, runtimeMs, ctx.Err()
 	}
 
 	exitCode := 0
@@ -292,12 +294,23 @@ func compileInDocker(
 	}
 
 	compileOutput := stderr.Buffer.String()
+	compileTruncated := stderr.Truncated
 
 	if compileOutput == "" {
 		compileOutput = stdout.Buffer.String()
+		compileTruncated = stdout.Truncated
 	}
 
-	return compileOutput, exitCode, runtimeMs, err
+	return compileOutput, compileTruncated, exitCode, runtimeMs, err
+}
+
+type dockerRunResult struct {
+	stdout          string
+	stderr          string
+	stdoutTruncated bool
+	stderrTruncated bool
+	exitCode        int
+	runtimeMs       int64
 }
 
 // ---------------------------------------------------------
@@ -309,7 +322,7 @@ func runInDocker(
 	dir string,
 	image string,
 	input string,
-) (string, string, int, int64, error) {
+) (dockerRunResult, error) {
 
 	containerName := "golab-run-" + filepath.Base(dir)
 
@@ -409,7 +422,7 @@ func runInDocker(
 
 		removeCancelled(containerName)
 
-		return "", "", 1, runtimeMs, parent.Err()
+		return dockerRunResult{exitCode: 1, runtimeMs: runtimeMs}, parent.Err()
 	}
 
 	// ---------------------------------------------------------
@@ -420,11 +433,11 @@ func runInDocker(
 
 		removeContainer(containerName)
 
-		return "",
-			"Execution timed out after 5 seconds.",
-			124,
-			runtimeMs,
-			context.DeadlineExceeded
+		return dockerRunResult{
+			stderr:    "Execution timed out after 5 seconds.",
+			exitCode:  124,
+			runtimeMs: runtimeMs,
+		}, context.DeadlineExceeded
 	}
 
 	// ---------------------------------------------------------
@@ -441,11 +454,14 @@ func runInDocker(
 		// Remove container if it still exists.
 		removeContainer(containerName)
 
-		return stdout.Buffer.String(),
-			stderr.Buffer.String(),
-			exitCode,
-			runtimeMs,
-			err
+		return dockerRunResult{
+			stdout:          stdout.Buffer.String(),
+			stderr:          stderr.Buffer.String(),
+			stdoutTruncated: stdout.Truncated,
+			stderrTruncated: stderr.Truncated,
+			exitCode:        exitCode,
+			runtimeMs:       runtimeMs,
+		}, err
 	}
 
 	// ---------------------------------------------------------
@@ -454,11 +470,14 @@ func runInDocker(
 
 	removeContainer(containerName)
 
-	return stdout.Buffer.String(),
-		stderr.Buffer.String(),
-		0,
-		runtimeMs,
-		nil
+	return dockerRunResult{
+		stdout:          stdout.Buffer.String(),
+		stderr:          stderr.Buffer.String(),
+		stdoutTruncated: stdout.Truncated,
+		stderrTruncated: stderr.Truncated,
+		exitCode:        0,
+		runtimeMs:       runtimeMs,
+	}, nil
 }
 
 // ---------------------------------------------------------
@@ -588,6 +607,7 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 
 	logger.Info("compile")
 	compileOutput,
+		compileTruncated,
 		compileExitCode,
 		compileRuntime,
 		compileErr := compileInDocker(
@@ -619,13 +639,14 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 	if compileErr != nil {
 		outcome = "compile_error"
 		writeJSON(w, http.StatusOK, RunResponse{
-			Stdout:      "",
-			Stderr:      compileOutput,
-			ExitCode:    compileExitCode,
-			Runtime:     compileRuntime,
-			CompileMs:   compileRuntime,
-			ExecutionMs: 0,
-			TotalMs:     time.Since(totalStart).Milliseconds(),
+			Stdout:          "",
+			Stderr:          compileOutput,
+			StderrTruncated: compileTruncated,
+			ExitCode:        compileExitCode,
+			Runtime:         compileRuntime,
+			CompileMs:       compileRuntime,
+			ExecutionMs:     0,
+			TotalMs:         time.Since(totalStart).Milliseconds(),
 		})
 		return
 	}
@@ -635,30 +656,26 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 	// ---------------------------------------------------------
 
 	logger.Info("execution")
-	stdout,
-		stderr,
-		exitCode,
-		runtimeMs,
-		runErr := runInDocker(
+	res, runErr := runInDocker(
 		ctx,
 		dir,
 		runtimeImage,
 		req.Input,
 	)
 
-	logger.Info("execution_finished", "duration_ms", runtimeMs, "exit_code", exitCode)
+	logger.Info("execution_finished", "duration_ms", res.runtimeMs, "exit_code", res.exitCode)
 	if ctx.Err() != nil {
 		return
 	}
-	if exitCode == 124 {
+	if res.exitCode == 124 {
 		outcome = "execution_timeout"
 		writeJSON(w, http.StatusOK, RunResponse{
 			Stdout:      "",
 			Stderr:      "Execution timed out after 5 seconds.",
 			ExitCode:    124,
-			Runtime:     runtimeMs,
+			Runtime:     res.runtimeMs,
 			CompileMs:   compileRuntime,
-			ExecutionMs: runtimeMs,
+			ExecutionMs: res.runtimeMs,
 			TotalMs:     time.Since(totalStart).Milliseconds(),
 		})
 		return
@@ -667,13 +684,15 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 	if runErr != nil {
 		outcome = "execution_error"
 		writeJSON(w, http.StatusOK, RunResponse{
-			Stdout:      stdout,
-			Stderr:      stderr,
-			ExitCode:    exitCode,
-			Runtime:     runtimeMs,
-			CompileMs:   compileRuntime,
-			ExecutionMs: runtimeMs,
-			TotalMs:     time.Since(totalStart).Milliseconds(),
+			Stdout:          res.stdout,
+			Stderr:          res.stderr,
+			StdoutTruncated: res.stdoutTruncated,
+			StderrTruncated: res.stderrTruncated,
+			ExitCode:        res.exitCode,
+			Runtime:         res.runtimeMs,
+			CompileMs:       compileRuntime,
+			ExecutionMs:     res.runtimeMs,
+			TotalMs:         time.Since(totalStart).Milliseconds(),
 		})
 		return
 	}
@@ -684,13 +703,15 @@ func runCode(w http.ResponseWriter, r *http.Request) {
 	// ---------------------------------------------------------
 
 	writeJSON(w, http.StatusOK, RunResponse{
-		Stdout:      stdout,
-		Stderr:      stderr,
-		ExitCode:    exitCode,
-		Runtime:     runtimeMs,
-		CompileMs:   compileRuntime,
-		ExecutionMs: runtimeMs,
-		TotalMs:     time.Since(totalStart).Milliseconds(),
+		Stdout:          res.stdout,
+		Stderr:          res.stderr,
+		StdoutTruncated: res.stdoutTruncated,
+		StderrTruncated: res.stderrTruncated,
+		ExitCode:        res.exitCode,
+		Runtime:         res.runtimeMs,
+		CompileMs:       compileRuntime,
+		ExecutionMs:     res.runtimeMs,
+		TotalMs:         time.Since(totalStart).Milliseconds(),
 	})
 }
 
