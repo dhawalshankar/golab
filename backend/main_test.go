@@ -107,5 +107,128 @@ fi
 		if got["runtimeMs"] != got["executionMs"] {
 			t.Errorf("runtimeMs = %v, executionMs = %v", got["runtimeMs"], got["executionMs"])
 		}
+		if got["stdoutTruncated"] != false || got["stderrTruncated"] != false {
+			t.Errorf("expected untruncated flags false, got stdoutTruncated=%v stderrTruncated=%v",
+				got["stdoutTruncated"], got["stderrTruncated"])
+		}
+	}
+}
+
+func TestRunResponseTruncation(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the Docker stand-in uses /bin/sh")
+	}
+
+	// Build >1 MiB (maxOutputSize = 1048576) using pure POSIX sh without external binaries.
+	const emitOverLimit = `s="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+i=0
+while [ "$i" -lt 15 ]; do
+  s="$s$s"
+  i=$((i + 1))
+done`
+
+	cases := []struct {
+		name           string
+		script         string
+		wantStdoutLen  int
+		wantStderrLen  int
+		wantStdoutTrun bool
+		wantStderrTrun bool
+		wantExitCode   float64
+	}{
+		{
+			name: "within limit",
+			script: `#!/bin/sh
+case "$*" in
+  *golab-compile-*) exit 0 ;;
+  *golab-run-*)
+    printf 'ok-out'
+    printf 'ok-err' >&2
+    ;;
+esac
+`,
+			wantStdoutLen:  6,
+			wantStderrLen:  6,
+			wantStdoutTrun: false,
+			wantStderrTrun: false,
+			wantExitCode:   0,
+		},
+		{
+			name: "stdout truncated",
+			script: "#!/bin/sh\n" + emitOverLimit + `
+case "$*" in
+  *golab-compile-*) exit 0 ;;
+  *golab-run-*)
+    printf '%sextra' "$s"
+    printf 'err' >&2
+    ;;
+esac
+`,
+			wantStdoutLen:  maxOutputSize,
+			wantStderrLen:  3,
+			wantStdoutTrun: true,
+			wantStderrTrun: false,
+			wantExitCode:   0,
+		},
+		{
+			name: "stderr truncated",
+			script: "#!/bin/sh\n" + emitOverLimit + `
+case "$*" in
+  *golab-compile-*) exit 0 ;;
+  *golab-run-*)
+    printf 'out'
+    printf '%sextra' "$s" >&2
+    ;;
+esac
+`,
+			wantStdoutLen:  3,
+			wantStderrLen:  maxOutputSize,
+			wantStdoutTrun: false,
+			wantStderrTrun: true,
+			wantExitCode:   0,
+		},
+		{
+			name: "compile stderr truncated",
+			script: "#!/bin/sh\n" + emitOverLimit + `
+case "$*" in
+  *golab-compile-*)
+    printf '%sextra' "$s" >&2
+    exit 2
+    ;;
+esac
+`,
+			wantStdoutLen:  0,
+			wantStderrLen:  maxOutputSize,
+			wantStdoutTrun: false,
+			wantStderrTrun: true,
+			wantExitCode:   2,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bin := t.TempDir()
+			if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(tc.script), 0755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin)
+
+			got := requestJSON(t, runCode, http.MethodPost, "/run", `{"code":"package main"}`, http.StatusOK)
+			if got["exitCode"] != tc.wantExitCode {
+				t.Fatalf("exitCode = %v, want %v", got["exitCode"], tc.wantExitCode)
+			}
+			if got["stdoutTruncated"] != tc.wantStdoutTrun {
+				t.Errorf("stdoutTruncated = %v, want %v", got["stdoutTruncated"], tc.wantStdoutTrun)
+			}
+			if got["stderrTruncated"] != tc.wantStderrTrun {
+				t.Errorf("stderrTruncated = %v, want %v", got["stderrTruncated"], tc.wantStderrTrun)
+			}
+			if stdoutStr, ok := got["stdout"].(string); !ok || len(stdoutStr) != tc.wantStdoutLen {
+				t.Errorf("len(stdout) = %d, want %d", len(stdoutStr), tc.wantStdoutLen)
+			}
+			if stderrStr, ok := got["stderr"].(string); !ok || len(stderrStr) != tc.wantStderrLen {
+				t.Errorf("len(stderr) = %d, want %d", len(stderrStr), tc.wantStderrLen)
+			}
+		})
 	}
 }
